@@ -146,4 +146,15 @@ class BackupLimitsTest {
         assertTrue("check" in message.lowercase() && "date and time" in message, message)
         assertTrue("this phone" in message, message)
     }
+
+    // --- FLAW-003 (recommendations report): a warning before the size limit is reached ---------------------------
+
+    @Test fun aBackupNearTheSizeLimitIsWarnedAbout() {
+        val limits = BackupLimits()
+        kotlin.test.assertNull(limits.sizeWarning(1_000_000))
+        kotlin.test.assertNull(limits.sizeWarning(limits.maxTotalChars * 79 / 100))
+        val note = limits.sizeWarning(limits.maxTotalChars * 81 / 100)
+        kotlin.test.assertNotNull(note)
+        assertTrue(note.contains("81%"), note)
+    }
 }

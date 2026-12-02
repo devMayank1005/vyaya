@@ -23,6 +23,7 @@ import android.net.Uri
 import app.vyaya.ui.BackupStatus
 import app.vyaya.ui.VyayaRoot
 import app.vyaya.core.backup.DecodeResult
+import app.vyaya.core.backup.BackupLimits
 import app.vyaya.core.backup.EncodeResult
 import app.vyaya.core.backup.RestoreMode
 import app.vyaya.core.data.RestoreResult
@@ -75,9 +76,10 @@ class MainActivity : FragmentActivity() {
         if (uri == null) { password?.fill(' '); return@registerForActivityResult }
         backupStatus.value = BackupStatus.Working("Writing the backup…")
         lifecycleScope.launch {
-            val result = contentResolver.openOutputStream(uri)?.use { backupFiles().export(it, Clock.System.now(), password) }
+            var size = 0L
+            val result = contentResolver.openOutputStream(uri)?.use { backupFiles().export(it, Clock.System.now(), password, onSize = { size = it }) }
             backupStatus.value = when (result) {
-                EncodeResult.Success -> BackupStatus.Done("Backup saved")
+                EncodeResult.Success -> BackupStatus.Done(listOfNotNull("Backup saved", BackupLimits().sizeWarning(size)).joinToString(". "))
                 is EncodeResult.Failure -> BackupStatus.Refused(DecodeResult.Failure(listOf(result.reason)))
                 null -> BackupStatus.Refused(DecodeResult.Failure(listOf("The file couldn't be opened")))
             }

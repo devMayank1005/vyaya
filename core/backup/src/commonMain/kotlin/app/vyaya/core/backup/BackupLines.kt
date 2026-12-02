@@ -48,6 +48,16 @@ data class BackupLimits(
      */
     val maxRecordsPerType: Int = 10_000,
 ) {
+    /**
+     * FLAW-003 (recommendations report): a warning once a backup of [chars] characters is at 80 % of [maxTotalChars],
+     * before backups start failing. Null below that.
+     */
+    fun sizeWarning(chars: Long): String? {
+        if (chars * 100 < maxTotalChars * 80) return null
+        val percent = (chars * 100 + maxTotalChars / 2) / maxTotalChars
+        return "This backup is $percent% of the largest Vyaya can make. Shorter notes, or deleting old entries you don't need, keep it working."
+    }
+
     /** The writer's failure for [counts] (per type, in backup order), or null. */
     internal fun tooManyToWrite(counts: List<Int>): EncodeResult.Failure? = overLimit(counts)?.let { (i, n) ->
         EncodeResult.Failure("Too many ${TYPE_NAMES[i]} to back up: $n (limit $maxRecordsPerType)")

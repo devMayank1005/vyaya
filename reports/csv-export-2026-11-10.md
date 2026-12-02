@@ -13,7 +13,7 @@
 - Size measure: `BigDatabaseBackupMeasureTest -Psim.backup.big=true -Psim.heap=256m`.
 - The full local gate is green.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation and measure
 

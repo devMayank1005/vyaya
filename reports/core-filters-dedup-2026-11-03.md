@@ -14,7 +14,7 @@
   - Some same-amount payments come minutes apart.
   - At the end, the SMS import reads every SMS again.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation summary
 

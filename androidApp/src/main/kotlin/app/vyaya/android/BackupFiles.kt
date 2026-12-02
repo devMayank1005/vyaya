@@ -32,16 +32,20 @@ class BackupFiles(
     private val appVersion: String,
     private val maxCopyBytes: Long = BackupLimits().maxTotalChars * 3,
 ) {
-    /** With a [password], the file is encrypted (docs/encrypted-backup-v1.md, SEC-002); the array is cleared after. */
-    suspend fun export(out: OutputStream, now: Instant, password: CharArray? = null): EncodeResult = withContext(Dispatchers.IO) {
+    /**
+     * With a [password], the file is encrypted (docs/encrypted-backup-v1.md, SEC-002); the array is cleared after.
+     * [onSize]: the backup's size in characters once written (FLAW-003, recommendations report: warn near the limit).
+     */
+    suspend fun export(out: OutputStream, now: Instant, password: CharArray? = null, onSize: (Long) -> Unit = {}): EncodeResult = withContext(Dispatchers.IO) {
         val temp = File.createTempFile("export", ".tmp", dir)
         try {
             val sink = temp.outputStream().let { if (password != null) BackupCrypto.encryptingStream(it, password) else it }
             password?.fill(' ')
+            var chars = 0L
             val result = sink.bufferedWriter(Charsets.UTF_8).use { w ->
-                BackupStore(db).export(ExportMeta(appVersion, "android", now)) { w.write(it); w.write("\n") }
+                BackupStore(db).export(ExportMeta(appVersion, "android", now)) { w.write(it); w.write("\n"); chars += it.length + 1 }
             }
-            if (result is EncodeResult.Success) temp.inputStream().use { it.copyTo(out) }
+            if (result is EncodeResult.Success) { temp.inputStream().use { it.copyTo(out) }; onSize(chars) }
             result
         } catch (e: IOException) {
             EncodeResult.Failure("The backup couldn't be written: ${e.message ?: "storage error"}")

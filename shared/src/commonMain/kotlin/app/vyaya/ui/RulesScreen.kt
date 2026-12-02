@@ -155,6 +155,9 @@ fun RuleForm(
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (existing != null) Text("Its type stays: the entries it already made must keep matching it", style = MaterialTheme.typography.bodySmall)
+        // FLAW-002 (recurring-key-month report): editing is the way to change a rule; Delete only stops it.
+        if (existing != null) Text("Delete stops it; the entries it already made stay. To change the amount or day, edit it here instead.",
+            style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(type == EntryType.EXPENSE, { type = EntryType.EXPENSE; categoryId = null }, { Text("Expense") }, enabled = existing == null)
             FilterChip(type == EntryType.INCOME, { type = EntryType.INCOME; categoryId = null }, { Text("Income") }, enabled = existing == null)

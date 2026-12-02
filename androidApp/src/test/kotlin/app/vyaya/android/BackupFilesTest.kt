@@ -73,6 +73,16 @@ class BackupFilesTest {
     }
 
     @Test
+    fun an_export_says_how_big_it_is() = runTest {
+        // FLAW-003 (recommendations report): the size is known, so a backup near the limit can be warned about.
+        val s = data(30)
+        SnapshotStore(db).save(s)
+        var size = -1L
+        files().export(ByteArrayOutputStream(), now, onSize = { size = it })
+        assertEquals(BackupCodec.encode(s, meta).length.toLong(), size)
+    }
+
+    @Test
     fun a_refused_export_writes_nothing_to_the_users_file() = runTest {
         SnapshotStore(db).save(data(3, changed = Instant.parse("2026-12-01T00:00:00Z"))) // changed after the export time
         val out = ByteArrayOutputStream()

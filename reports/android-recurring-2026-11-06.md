@@ -7,7 +7,7 @@
 - No new simulation: catch-up and clock repair on the database were simulated for `AppOpen` (38,508 opens: 0
   duplicates, 0 missing, 0 refused). This change adds how rules are made and paused, not how entries are made.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Findings
 

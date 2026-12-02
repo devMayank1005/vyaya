@@ -15,7 +15,7 @@ transaction, or says why it isn't one.
     payee names, huge and tiny amounts, split SMS, Hindi-language text, foreign currency, and 15–40 %
     noise.
 
-**Status:** reported only. **Nothing fixed.** Each point is waiting for discussion.
+**Status:** reported only. **Nothing fixed.** Each point is waiting for discussion. *(Header from the report day. The status table below records what was fixed later.)*
 
 **Out of scope by design (later modules):**
 - trust decisions (`core/filters`)

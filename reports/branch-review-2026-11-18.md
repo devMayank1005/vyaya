@@ -15,7 +15,7 @@
   and the code behind the rows.
 - A second reviewer pass.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 **Verdict: not done yet.** The Android and JVM work is solid:
 - every feature was test-first;
@@ -148,7 +148,7 @@ smaller items now.
 | 6 SIM-006 | ✅ Partly (`b75860c`) | A cross-feature simulation against an independent ledger (0 off at 2,000 users; a planted bug is caught). The older runs still reuse engine functions |
 | 7 PEN-007 | ✅ Fixed | Every screen action runs through `launchSafely` (`LaunchSafely.kt`): on the main screen a failure shows a "That didn't work" dialog (over any open form); in the category, account, budget and entry forms it shows "That didn't work. Nothing was changed."; Detected and Recurring actions no longer crash. The screen's scope carries on after a failure. Nothing is logged. Tests: `ScreenActionsTest` (a start-day change refused after the clock was set back), `LaunchSafelyTest` |
 | 8 DATA-008 | ✅ Fixed | "Already logged" matches money in or out too. Test: `IgnoredStoreTest.review_data_008_*` |
-| 9 FLAW-009 | ⏳ Yours / later | Real samples, a hands-on check on a phone (after a backup), a cross-feature money simulation |
+| 9 FLAW-009 | 🟡 Simulation done (`CrossFeatureSimulationRunTest`, `CardBillSimulationRunTest`); the hands-on phone check is the live test (2026-12-02) | Real samples, a hands-on check on a phone (after a backup), a cross-feature money simulation |
 
 Restore path check (for the backup → uninstall → install → restore step): the backup reader and its checks are unchanged
 since `ios-app` (`git diff ios-app..android-mvp-2 -- core/backup/src/commonMain` touches only `CsvExport.kt`), so a

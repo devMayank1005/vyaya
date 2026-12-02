@@ -10,7 +10,7 @@
 - `SavingsSimulationRunTest`: 300 users with entries in five zones, deleted ones, transfers and month starts 1–28.
   Saved so far from the database was compared with the engine's `MonthEnd` over every entry, and a 10-year user timed.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation summary
 

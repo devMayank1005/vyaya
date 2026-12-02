@@ -117,7 +117,8 @@ object Capture {
             // order; a failed bill's money back is a transfer back.
             CardBill.sameBill(entry, existing, accounts, now)?.let { (id, update) -> return Outcome.Duplicate(id, update) }
             CardBill.moneyBack(entry, existing)?.let { return Outcome.Added(it) }
-            otherSideOf(entry, existing)?.let { return Outcome.Transfer(it.copy(type = EntryType.TRANSFER, updatedAt = now)) }
+            // DATA-002 (real-samples report): a refund may repeat the payment's reference; it's money back, not a transfer.
+            if (!(entry.type == EntryType.INCOME && REFUND.containsMatchIn(raw.text))) otherSideOf(entry, existing)?.let { return Outcome.Transfer(it.copy(type = EntryType.TRANSFER, updatedAt = now)) }
             duplicateOf(entry, existing)?.let { id -> return Outcome.Duplicate(id, filledFrom(entry, existing.first { it.id == id }, now, merchants)) }
         }
         // DATA-003: a review item for a payment already captured points at it, so confirming can't log it twice.
@@ -172,6 +173,8 @@ object Capture {
             txn.upiRef?.take(64), emptyList(), null, now, now, false,
         )
     }.getOrNull()
+
+    private val REFUND = Regex("""\brefund""", RegexOption.IGNORE_CASE)
 
     private val CAPTURED = setOf(EntrySource.SMS, EntrySource.NOTIFICATION, EntrySource.SCREENSHOT, EntrySource.SHORTCUT)
 

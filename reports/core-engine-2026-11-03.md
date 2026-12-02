@@ -15,7 +15,7 @@
   - two-phone merges through a real backup file;
   - the phone's clock wrong (up to 3 months ahead or 40 days behind) for one open.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation summary
 

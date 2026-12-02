@@ -50,7 +50,7 @@ object MessageParser {
             amount = amount,
             direction = direction,
             counterparty = counterparty,
-            upiRef = Extractors.upiRef(text),
+            upiRef = Extractors.upiRef(text, raw.sender),
             accountMask = Extractors.accountMask(text),
             occurredAt = raw.receivedAt,
             sender = sender,

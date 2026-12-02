@@ -6,7 +6,7 @@ changes, the 31-app list, `core/data` (entries, capture into the database, Detec
 **Method:** a code review of the diff. Each finding was traced through the code but is **not yet reproduced by a
 test**. When a fix is agreed, its first step is a failing test that proves it.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Findings
 

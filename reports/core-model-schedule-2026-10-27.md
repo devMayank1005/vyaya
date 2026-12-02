@@ -11,7 +11,7 @@ FLAW-003 and FLAW-004 and had not had their own break phase until now, so this c
 - A persona simulation does not apply here: no user data flows through these types yet. The existing
   property test already covers random change sequences.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Findings
 

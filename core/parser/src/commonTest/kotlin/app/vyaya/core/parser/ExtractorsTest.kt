@@ -89,6 +89,15 @@ class ExtractorsTest {
     }
 
     @Test
+    fun txn_id_is_the_reference_only_for_airtel_payments_bank() {
+        // FLAW-003 (real-samples report): a merchant's order number after "Txn ID" isn't a bank reference.
+        assertEquals("429112345678", Extractors.upiRef("Paid Rs 50. Txn ID 429112345678.", "AX-AIRBNK-S"))
+        assertNull(Extractors.upiRef("Order placed. Txn ID 429112345678.", "VM-SHOPPY-S"))
+        assertNull(Extractors.upiRef("Order placed. Txn ID 429112345678."))
+        assertEquals("429112345678", Extractors.upiRef("Paid. UPI Ref 429112345678.", "VM-SHOPPY-S"))
+    }
+
+    @Test
     fun upi_reference_must_be_12_digits() {
         assertNull(Extractors.upiRef("Ref 12345"))
         assertNull(Extractors.upiRef("Ref 1234567890123"))

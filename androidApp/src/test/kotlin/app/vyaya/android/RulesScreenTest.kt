@@ -78,6 +78,13 @@ class RulesScreenTest {
     }
 
     @Test
+    fun deleting_a_rule_says_its_entries_stay() {
+        // FLAW-002 (recurring-key-month report): Delete stops the rule; the entries it already made stay.
+        compose.setContent { RuleForm(rule("Rent", 15_000_00, 5), categories, onSave = { true }, onDelete = {}, onClose = {}) }
+        compose.onNodeWithText("Delete stops it; the entries it already made stay. To change the amount or day, edit it here instead.").assertExists()
+    }
+
+    @Test
     fun an_existing_rule_keeps_its_type() {
         compose.setContent { RuleForm(rule("Rent", 15_000_00, 5), categories, onSave = { true }, onDelete = {}, onClose = {}) }
         compose.onNodeWithText("type stays", substring = true).assertExists()

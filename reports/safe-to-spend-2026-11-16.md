@@ -14,7 +14,7 @@
 - A property test: the daily amount every day left, plus every bill, never goes below zero.
 - The full local gate is green.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation
 

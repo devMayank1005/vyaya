@@ -16,7 +16,7 @@
   already uses. That simulation (2,000 users, run earlier today) is unchanged: 0 doubled, 0 noise accepted.
 - **Not run on a phone:** no device was connected.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Test summary
 - Android: 51 unit tests (play 24, full 27): reader, Robolectric capture with real notifications, SMS, Compose UI,

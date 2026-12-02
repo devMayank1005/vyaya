@@ -14,7 +14,7 @@
 - The capture simulation in the gate is unchanged: 0 doubled, 0 noise accepted.
 - The full local gate is green.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Findings
 
