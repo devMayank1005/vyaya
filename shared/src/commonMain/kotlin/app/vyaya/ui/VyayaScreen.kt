@@ -39,6 +39,8 @@ fun VyayaScreen(
     onLedgerChanged: () -> Unit = {},
 ) {
     val items = remember(inbox) { inbox.changes() }.collectAsState(emptyList()).value
+    // The card accounts, read again whenever the inbox changes (a card added in Catalog shows on the next change).
+    val cards by androidx.compose.runtime.produceState(emptyList<app.vyaya.core.model.Account>(), items) { value = inbox.cards() }
     val skipped by androidx.compose.runtime.produceState(emptyList<app.vyaya.core.data.IgnoredItem>(), ignoredVersion, items) { value = ignored() }
     var showIgnored by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -61,6 +63,9 @@ fun VyayaScreen(
                 onNoBill = { id -> scope.launchSafely { inbox.denyBill(id, clock()) } },
                 onYesRepay = { id -> scope.launchSafely { inbox.confirmRepayment(id, clock()); onLedgerChanged() } },
                 onNoRepay = { id -> scope.launchSafely { inbox.denyRepayment(id) } },
+                cards = cards,
+                onCardBillPaid = { id, card -> scope.launchSafely { inbox.cardBillPaid(id, card, clock()) } },
+                onCardBillSpending = { id -> scope.launchSafely { inbox.cardBillWasSpending(id, clock()) } },
             )
         }
     }

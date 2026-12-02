@@ -37,6 +37,10 @@ fun DetectedScreen(
     /** Split-bills #2: money in from a friend who owes you, answered "paid back" (People, not income) or "income". */
     onYesRepay: (String) -> Unit = {},
     onNoRepay: (String) -> Unit = {},
+    /** Card bills (the user's choice, 2026-12-02): the user's card accounts, and the answers "this card" (null: not in Vyaya) or "spending". */
+    cards: List<app.vyaya.core.model.Account> = emptyList(),
+    onCardBillPaid: (String, app.vyaya.core.model.EntityId?) -> Unit = { _, _ -> },
+    onCardBillSpending: (String) -> Unit = {},
 ) {
     if (items.isEmpty()) {
         Text("Nothing detected yet", modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge)
@@ -47,6 +51,7 @@ fun DetectedScreen(
             when (item.kind) {
                 DetectedKind.BILL -> BillCard(item, onYesBill, onNoBill)
                 DetectedKind.REPAY -> RepayCard(item, onYesRepay, onNoRepay)
+                DetectedKind.CARD_BILL -> CardBillCard(item, cards, onCardBillPaid, onCardBillSpending, onUndo)
                 else -> DetectedCard(item, onUndo, onAdd, onDismiss)
             }
         }
@@ -67,6 +72,9 @@ private fun DetectedCard(item: DetectedItem, onUndo: (String) -> Unit, onAdd: (S
                 if (item.kind == DetectedKind.ADDED) TextButton({ onUndo(item.id) }) { Text("Undo") }
             }
             if (item.kind == DetectedKind.TRANSFER) Text("Between your own accounts", style = MaterialTheme.typography.bodySmall)
+            if (item.kind == DetectedKind.ADDED && e.type == EntryType.TRANSFER) {
+                Text("Card bill: moved to the card, not spending", style = MaterialTheme.typography.bodySmall)
+            }
             if (item.kind == DetectedKind.REVIEW) {
                 Text(reasonText(item.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 if (item.possibleDuplicateOf != null) Text("May be a payment you already have", style = MaterialTheme.typography.bodySmall)
@@ -93,6 +101,38 @@ private fun BillCard(item: DetectedItem, onYes: (String) -> Unit, onNo: (String)
                 Button({ onYes(item.id) }) { Text("Yes, it's $bill") }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton({ onNo(item.id) }) { Text("No, a different payment") }
+            }
+        }
+    }
+}
+
+/**
+ * A credit card's bill, added as a transfer (not spending, so the card's own spends aren't counted twice), whose card
+ * Vyaya couldn't tell: the user picks it, says it's a card not in Vyaya, or that it was spending after all.
+ */
+@Composable
+private fun CardBillCard(
+    item: DetectedItem, cards: List<app.vyaya.core.model.Account>, onPaid: (String, app.vyaya.core.model.EntityId?) -> Unit,
+    onSpending: (String) -> Unit, onUndo: (String) -> Unit,
+) {
+    val e = item.entry
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(amountText(e), style = MaterialTheme.typography.titleLarge)
+                    Text(e.payee ?: "No payee", style = MaterialTheme.typography.bodyMedium)
+                    Text(whenText(e), style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton({ onUndo(item.id) }) { Text("Undo") }
+            }
+            Text("Credit card bill: which card did it pay?", style = MaterialTheme.typography.titleMedium)
+            Text("It's money moved to the card, not spending: the card's own payments are already counted.",
+                style = MaterialTheme.typography.bodySmall)
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                cards.forEach { c -> OutlinedButton({ onPaid(item.id, c.id) }) { Text(c.name) } }
+                OutlinedButton({ onPaid(item.id, null) }) { Text("A card not in Vyaya") }
+                TextButton({ onSpending(item.id) }) { Text("It was spending") }
             }
         }
     }

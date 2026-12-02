@@ -70,6 +70,28 @@ class DetectedScreenTest {
     }
 
     @Test
+    fun a_card_bill_asks_which_card_it_paid() {
+        val paid = mutableListOf<Pair<String, EntityId?>>(); val spending = mutableListOf<String>()
+        val icici = app.vyaya.core.model.Account(EntityId.random(), "ICICI card", app.vyaya.core.model.AccountKind.CARD, "7710", t, false)
+        compose.setContent {
+            DetectedScreen(listOf(item("c", DetectedKind.CARD_BILL, 4_821_035, "CRED Club", EntryType.TRANSFER)), {}, {}, {},
+                cards = listOf(icici), onCardBillPaid = { id, card -> paid += id to card }, onCardBillSpending = { spending += it })
+        }
+        compose.onNodeWithText("Credit card bill: which card did it pay?").assertIsDisplayed()
+        compose.onNodeWithText("ICICI card").performClick()
+        compose.onNodeWithText("A card not in Vyaya").performClick()
+        compose.onNodeWithText("It was spending").performClick()
+        assertEquals(listOf("c" to icici.id, "c" to null), paid)
+        assertEquals(listOf("c"), spending)
+    }
+
+    @Test
+    fun an_added_card_bill_says_it_isnt_spending() {
+        compose.setContent { DetectedScreen(listOf(item("t", DetectedKind.ADDED, 4_821_035, "CRED Club", EntryType.TRANSFER)), {}, {}, {}) }
+        compose.onNodeWithText("Card bill: moved to the card, not spending").assertIsDisplayed()
+    }
+
+    @Test
     fun setup_asks_for_notification_access_first() {
         var opened = 0
         compose.setContent { SetupCard(Setup(notificationAccess = false, smsAvailable = false, smsGranted = false), { opened++ }, {}, {}) }

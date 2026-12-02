@@ -30,7 +30,11 @@ import kotlin.time.Instant
  * REPAY: money in that could be a friend paying back what they owe (split-bills report #2): [DetectedItem.entry] is the
  * income, [DetectedItem.possibleDuplicateOf] the person.
  */
-enum class DetectedKind { ADDED, REVIEW, TRANSFER, BILL, REPAY }
+/**
+ * CARD_BILL: a credit card's bill paid from the bank, added as a transfer (not spending), whose card Vyaya couldn't tell
+ * (no card account, or several): the user picks it, or says it was spending after all (the user's choice, 2026-12-02).
+ */
+enum class DetectedKind { ADDED, REVIEW, TRANSFER, BILL, REPAY, CARD_BILL }
 
 /** What confirming a review item did. */
 enum class ConfirmResult { ADDED, ALREADY_ADDED, NOT_OPEN }
@@ -49,7 +53,7 @@ class DetectedInbox(private val db: VyayaDatabase) {
     /** Notes what capture did with [message]: added and review outcomes become inbox items, once per message. */
     suspend fun record(message: RawMessage, outcome: Outcome) {
         val (kind, entry, reason, duplicate) = when (outcome) {
-            is Outcome.Added -> Quad(DetectedKind.ADDED, outcome.entry, null, null)
+            is Outcome.Added -> Quad(if (isOpenCardBill(outcome.entry)) DetectedKind.CARD_BILL else DetectedKind.ADDED, outcome.entry, null, null)
             is Outcome.Review -> Quad(DetectedKind.REVIEW, outcome.draft, outcome.reason?.name, outcome.possibleDuplicateOf?.value)
             // DATA-005: the first side's item now shows the transfer.
             is Outcome.Transfer -> return db.detected().updateEntry(outcome.entry.id.value, DetectedKind.TRANSFER.name, RecordLines.entry(outcome.entry))
@@ -75,7 +79,7 @@ class DetectedInbox(private val db: VyayaDatabase) {
 
     /** An added payment the user didn't make: soft-deleted, so the SMS import won't bring it back. A transfer isn't undone. */
     suspend fun undo(id: String, now: Instant) {
-        val item = open(id, DetectedKind.ADDED) ?: return
+        val item = open(id, DetectedKind.ADDED) ?: open(id, DetectedKind.CARD_BILL) ?: return
         entries.byId(item.entry.id)?.let { entries.save(listOf(it.markDeleted(now))) }
         db.detected().setStatus(id, "UNDONE")
     }
@@ -178,6 +182,39 @@ class DetectedInbox(private val db: VyayaDatabase) {
         }
     }
 
+    /** The card accounts a card bill may have paid, by name. */
+    suspend fun cards(): List<app.vyaya.core.model.Account> =
+        CatalogStore(db).accounts().filter { it.kind == app.vyaya.core.model.AccountKind.CARD }
+
+    /**
+     * "It paid this card" ([card]), or "a card not in Vyaya" (null): the transfer keeps its type and gets the card. An
+     * account that isn't a current card changes nothing; a bill undone meanwhile stays undone. One transaction.
+     */
+    suspend fun cardBillPaid(id: String, card: EntityId?, now: Instant) = answerCardBill(id) { bill ->
+        if (card == null) return@answerCardBill bill
+        // Read in this transaction (not through a second connection), as capture reads accounts.
+        val isCard = SnapshotStore(db).captureRecordsInTransaction().accounts
+            .any { !it.deleted && it.kind == app.vyaya.core.model.AccountKind.CARD && it.id == card && it.id != bill.accountId }
+        if (isCard) bill.copy(toAccountId = card, updatedAt = now) else null
+    }
+
+    /** "It was spending": not a card bill after all, so an expense again. */
+    suspend fun cardBillWasSpending(id: String, now: Instant) = answerCardBill(id) { bill ->
+        bill.copy(type = app.vyaya.core.model.EntryType.EXPENSE, toAccountId = null, updatedAt = now)
+    }
+
+    /** [change] gives the bill as answered, or null to leave the question open. */
+    private suspend fun answerCardBill(id: String, change: suspend (Entry) -> Entry?) = db.useWriterConnection { transactor ->
+        transactor.immediateTransaction {
+            val item = open(id, DetectedKind.CARD_BILL) ?: return@immediateTransaction
+            val bill = entries.byId(item.entry.id)
+            if (bill == null || bill.deleted) return@immediateTransaction db.detected().setStatus(id, "SETTLED")
+            val answered = change(bill) ?: return@immediateTransaction
+            if (answered != bill) entries.save(listOf(answered))
+            db.detected().setStatus(id, "CONFIRMED")
+        }
+    }
+
     /** A review item the user says isn't a payment of theirs; it stays dismissed when the message is read again. */
     suspend fun dismiss(id: String) {
         open(id, DetectedKind.REVIEW) ?: return
@@ -190,6 +227,9 @@ class DetectedInbox(private val db: VyayaDatabase) {
     private data class Quad(val kind: DetectedKind, val entry: Entry, val reason: String?, val duplicate: String?)
 
     companion object {
+        private fun isOpenCardBill(e: Entry) = e.type == app.vyaya.core.model.EntryType.TRANSFER && e.toAccountId == null &&
+            e.payee?.let(app.vyaya.core.dedup.CardBill::isCardBillPayee) == true
+
         /** As far as capture looks around a message (CaptureStore). */
         private val LOOK_AROUND = 6.days
 

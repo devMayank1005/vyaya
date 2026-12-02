@@ -104,6 +104,7 @@ object Capture {
         }
         val entry = toEntry(txn, raw.source, now)?.copy(accountId = accountFor(txn.accountMask, accounts))
             ?.let { it.copy(categoryId = merchants.categoryFor(it)) }
+            ?.let { CardBill.asTransfer(it, accounts) }
             ?: return Outcome.Ignored(IgnoreReason.NOT_A_TRANSACTION)
         if (verdict is Verdict.Accept) {
             otherSideOf(entry, existing)?.let { return Outcome.Transfer(it.copy(type = EntryType.TRANSFER, updatedAt = now)) }
@@ -172,8 +173,10 @@ object Capture {
      * deleted when its bank SMS or the import brings it again.
      */
     private fun duplicateOf(c: Entry, existing: List<Entry>): EntityId? = existing.firstOrNull { e ->
-        // DATA-001: a transfer stands for both of its sides; re-reading either side's message is the same money.
-        e.source in CAPTURED && e.type == EntryType.TRANSFER && c.upiRef != null && e.upiRef == c.upiRef && e.amount == c.amount
+        // DATA-001: a transfer stands for both of its sides; re-reading either side's message is the same money. A card
+        // bill (now a transfer) saved as an expense before card bills were known is the same payment too.
+        e.source in CAPTURED && (e.type == EntryType.TRANSFER || c.type == EntryType.TRANSFER) && c.upiRef != null &&
+            e.upiRef == c.upiRef && e.amount == c.amount
     }?.id ?: existing.filter { e ->
         e.source in CAPTURED && e.type == c.type && e.amount == c.amount && when {
             e.upiRef != null && c.upiRef != null -> e.upiRef == c.upiRef // the bank's reference decides
