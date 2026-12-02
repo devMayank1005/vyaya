@@ -55,7 +55,8 @@ object Extractors {
     fun upiRef(text: String): String? = UPI_REF.find(text)?.let { it.groupValues[1] }
 
     private val ACCOUNT_MASK =
-        Regex("""\b(?:a/c|acct|account|card(?:\s*no\.?)?)\s*(?:no\.?\s*)?[:.]?\s*[x*]+\s*(\d{3,6})(?!\d)""", I)
+        // "A/c XX1234", "Card no. XX9876", and "card ending with 4880" (Federal Bank, the user's sample 2026-12-02).
+        Regex("""\b(?:(?:a/c|acct|account|card(?:\s*no\.?)?)\s*(?:no\.?\s*)?[:.]?\s*[x*]+\s*|card\s+ending\s+(?:with\s+|in\s+)?)(\d{3,6})(?!\d)""", I)
 
     /** The visible digits of a masked account or card number (`XX1234` → `1234`). */
     fun accountMask(text: String): String? = ACCOUNT_MASK.find(text)?.let { it.groupValues[1] }

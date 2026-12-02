@@ -80,6 +80,8 @@ object ParserRules {
       "pattern": "\\bcredited by\\s+($AMOUNT)\\b" },
     { "id": "icici-debit", "sources": ["SMS"], "direction": "DEBIT", "amountGroup": 1, "counterpartyGroup": 2,
       "pattern": "\\bdebited for\\s+($PREFIXED_AMOUNT)\\s+on\\s+[^;]+;\\s*(.+?)\\s+credited\\b" },
+    { "id": "icici-card-upi", "sources": ["SMS"], "direction": "DEBIT", "amountGroup": 1, "counterpartyGroup": 2,
+      "pattern": "\\bCredit Card\\s+\\S+\\s+debited for\\s+($PREFIXED_AMOUNT)\\s+on\\s+\\S+\\s+for\\s+UPI-\\d{12}-(.+?)(?:\\.\\s|\\.?$)" },
     { "id": "card-spend", "sources": ["SMS"], "direction": "DEBIT", "amountGroup": 1, "counterpartyGroup": 2,
       "pattern": "\\bSpent\\s+($PREFIXED_AMOUNT)\\b.*?\\bIST\\s+(.+?)\\s+Avl\\b" },
     { "id": "bhim-payment", "sources": ["NOTIFICATION"], "direction": "DEBIT", "amountGroup": 1, "counterpartyGroup": 2,

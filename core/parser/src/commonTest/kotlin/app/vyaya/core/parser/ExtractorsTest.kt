@@ -103,6 +103,7 @@ class ExtractorsTest {
             "From HDFC Bank A/C *1234 To" to "1234", "to A/c XX1234 on" to "1234", "ur A/cX1234 credited" to "1234",
             "Acct XX123 debited" to "123", "Card no. XX9876 at" to "9876", "a/c XXXXX5678." to "5678",
             "Account XX4321 credited" to "4321",
+            "credit card ending with 0123 at" to "0123", "Card ending in 1234." to "1234", "card ending 5678 on" to "5678",
         ).forEach { (text, mask) -> assertEquals(mask, Extractors.accountMask(text), text) }
     }
 
@@ -110,6 +111,7 @@ class ExtractorsTest {
     fun unmasked_numbers_are_not_account_masks() {
         assertNull(Extractors.accountMask("Call 18002586161 for help"))
         assertNull(Extractors.accountMask("account number 123456789012"))
+        assertNull(Extractors.accountMask("card ending with 123456789012"))
     }
 
     // --- counterparty -----------------------------------------------------------
