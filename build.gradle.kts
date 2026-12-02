@@ -19,6 +19,7 @@ dependencies {
     kover(project(":core:filters"))
     kover(project(":core:dedup"))
     kover(project(":core:data"))
+    kover(project(":core:statement"))
 }
 
 // Coverage gate from CLAUDE.md: shared core >= 90 % lines and branches. `./gradlew koverVerify` fails below it.
