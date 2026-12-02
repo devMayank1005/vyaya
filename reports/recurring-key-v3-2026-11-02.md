@@ -8,7 +8,7 @@ v3, migration from v1 and v2, simulation).
   design review of how the engine will use the key.
 - **Simulation:** `./gradlew :core:simulation:jvmTest -Psim.backup.users=2000 -Psim.backup.big=true`.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation summary
 

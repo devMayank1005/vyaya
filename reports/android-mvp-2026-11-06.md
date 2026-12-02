@@ -13,7 +13,7 @@
 - **Simulation:** `DatabaseOpenSimulationRunTest`, 1,000 users over 18 months with clock jumps, edits while ahead,
   rules moved, paused and resumed, and generated entries edited and deleted.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation summary
 

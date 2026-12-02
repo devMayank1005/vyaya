@@ -11,13 +11,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
-import app.vyaya.android.ui.Setup
-import app.vyaya.android.ui.VyayaRoot
+import app.vyaya.ui.Setup
+import app.vyaya.ui.VyayaRoot
 import app.vyaya.core.data.AppOpen
 import app.vyaya.core.data.EntryStore
 import app.vyaya.core.data.VyayaDatabase
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,12 +31,15 @@ import kotlin.time.Instant
 @Config(sdk = [35])
 class VyayaRootTest {
 
-    @get:Rule val compose = createComposeRule()
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val db: VyayaDatabase = Room.inMemoryDatabaseBuilder<VyayaDatabase>(context).setDriver(AndroidSQLiteDriver()).build()
+
+    // The database closes after the screen is gone (outer rule): a load still running after the last check is cancelled
+    // with the screen instead of reading a closed database.
+    @get:Rule(order = 0) val closeDb = object : org.junit.rules.ExternalResource() { override fun after() = db.close() }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private val now = Instant.parse("2026-11-06T09:15:00Z")
 
-    @After fun close() = db.close()
 
     private fun waitFor(text: String) = compose.waitUntil(5_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
@@ -47,7 +49,7 @@ class VyayaRootTest {
         compose.setContent { VyayaRoot(db, Setup(true, false, false), clock = { now }, opened = 1, onNotificationAccess = {}, onSms = {}, onImport = {}) }
         waitFor("No entries this month")
 
-        compose.onNodeWithText("Add").performClick()
+        compose.onNodeWithText("Add", useUnmergedTree = true).performClick()
         compose.onNodeWithText("Amount").performTextInput("250")
         compose.onNodeWithText("Food & dining").performClick()
         compose.onNodeWithText("Payee").performTextInput("Swiggy")
@@ -78,7 +80,7 @@ class VyayaRootTest {
     fun the_backup_tab_offers_export_and_restore() {
         var exported = 0
         compose.setContent { VyayaRoot(db, Setup(true, false, false), clock = { now }, opened = 1, onNotificationAccess = {}, onSms = {}, onImport = {}, onExport = { exported++ }) }
-        compose.onNodeWithText("Backup").performClick()
+        compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Export backup").performScrollTo().performClick()
         compose.onNodeWithText("Export without a password").performScrollTo().performClick()
         assertEquals(1, exported)

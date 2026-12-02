@@ -6,9 +6,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import app.vyaya.android.ui.AddEntryScreen
-import app.vyaya.android.ui.EntryInput
-import app.vyaya.android.ui.HomeScreen
+import app.vyaya.ui.AddEntryScreen
+import app.vyaya.ui.EntryInput
+import app.vyaya.ui.HomeScreen
 import app.vyaya.core.data.MonthView
 import app.vyaya.core.engine.MonthSummary
 import app.vyaya.core.model.CapturedAt
@@ -60,7 +60,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Food & dining", substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Previous month").performClick()
         compose.onNodeWithContentDescription("Next month").performClick()
-        compose.onNodeWithText("Add").performClick()
+        compose.onNodeWithText("Add", useUnmergedTree = true).performClick()
         assertEquals(listOf(1, 1, 1), listOf(previous, next, added))
     }
 
@@ -107,5 +107,29 @@ class HomeScreenTest {
         compose.onNodeWithText("Payee").performTextInput("y".repeat(150))
         compose.onNodeWithText("Save").performClick()
         assertEquals(100, saved.single().payee.length)
+    }
+
+    @Test
+    fun a_finished_month_says_what_it_saved_or_overspent() {
+        val saved = view(entry(EntryType.INCOME, 10_000_00, "Employer", null), entry(EntryType.EXPENSE, 4_000_00, "Rent", null))
+        val end = app.vyaya.core.engine.MonthEnd.of(saved.entries, MonthSchedule.of(1), month, LocalDate(2026, 12, 3))
+        compose.setContent { HomeScreen(saved, emptyMap(), {}, {}, {}, {}, monthEnd = end) }
+        compose.onNodeWithText("Saved ₹6,000", substring = true).assertExists()
+    }
+
+    @Test
+    fun an_overspent_month_says_by_how_much() {
+        val over = view(entry(EntryType.INCOME, 5_000_00, "Employer", null), entry(EntryType.EXPENSE, 7_000_00, "Rent", null))
+        val end = app.vyaya.core.engine.MonthEnd.of(over.entries, MonthSchedule.of(1), month, LocalDate(2026, 12, 3))
+        compose.setContent { HomeScreen(over, emptyMap(), {}, {}, {}, {}, monthEnd = end) }
+        compose.onNodeWithText("Overspent ₹2,000", substring = true).assertExists()
+    }
+
+    @Test
+    fun the_current_month_shows_saved_so_far() {
+        val savings = app.vyaya.core.data.SavingsSummary(Money(6_000_00), Money(2_000_00), 2, LocalDate(2026, 9, 1))
+        compose.setContent { HomeScreen(view(), emptyMap(), {}, {}, {}, {}, savings = savings) }
+        compose.onNodeWithText("Saved so far ₹6,000 over 2 months", substring = true).assertExists()
+        compose.onNodeWithText("overspent ₹2,000", substring = true).assertExists() // MVP2 FLAW-002: both, not a flattering half
     }
 }

@@ -10,7 +10,7 @@
   accepted, 0 false transfers, 24 merged as before).
 - A review of the new paths against the real samples.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Findings
 
@@ -51,6 +51,6 @@
 | # | Status | Fix |
 |---|---|---|
 | 1 DATA-001 | ✅ Fixed | Card summary payments are dated on their own line's day, at the SMS's time of day |
-| 2 DATA-002 | ⏳ Watch | Refund reusing the payment's reference: check with more real samples |
-| 3 FLAW-003 | ⏳ Watch | "Txn ID" as reference for any sender: check with more real samples |
+| 2 DATA-002 | ✅ Fixed (2026-12-02): a credit saying "refund" is never the other side of a transfer, so it stays income (`RefundRefTest`) | Refund reusing the payment's reference: check with more real samples |
+| 3 FLAW-003 | ✅ Fixed (2026-12-02): "Txn ID" is read as the reference only from Airtel Payments Bank (AIRBNK) | "Txn ID" as reference for any sender: check with more real samples |
 | 4 FLAW-004 | ✅ Fixed | 31 UPI and bank apps (POP included) as versioned data, each package checked on the Indian Play Store; WhatsApp and Fi left out on purpose |

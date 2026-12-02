@@ -9,7 +9,7 @@ cap), `25b4211` (key before rule start, rule type), `b8aebb5` (messages), `ba1a7
 - **Simulation:** `./gradlew :core:simulation:jvmTest -Psim.backup.users=2000 -Psim.backup.big=true`, run
   twice.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Simulation summary
 
@@ -73,7 +73,7 @@ Your decision: go with the plan.
 |---|---|---|
 | 1 DATA-001 | ✅ Fixed `9149c90` | `Consistency` holds the checks across records and against the export time; reader and writer share it, so the writer refuses, in the reader's words, whatever a restore would refuse. A property test over 200 random snapshots checks: written exactly when restorable. The engine forbids the two edits (plan.md) |
 | 2 DATA-002 | ✅ Fixed `347e225` | Restore anyway moves change times back by the clock difference (never before 2000) instead of resetting them to now |
-| 3 FLAW-003 | ➡ Backup screen (plan.md) | Warn at about 80 % of the 128 MB cap |
+| 3 FLAW-003 | ✅ Fixed (2026-12-02): "Backup saved" adds a warning from 80 % of the limit (`BackupLimits.sizeWarning`) | Warn at about 80 % of the 128 MB cap |
 
 ## Follow-up break phase (2026-11-03): items 1 and 2
 

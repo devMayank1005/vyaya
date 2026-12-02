@@ -115,4 +115,20 @@ val GOLDEN: List<GoldenCase> = listOf(
     GoldenCase("hdfc sent, one field per line", SMS, "AX-HDFCBK-S",
         "Sent Rs.14999.00\nFrom HDFC Bank A/C *1234\nTo Rahul Sharma\nOn 30/10/26\nRef 219300000004\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
         Expect.Txn(rs(14999), Direction.DEBIT, "Rahul Sharma", "219300000004", "1234")),
+
+    // --- real samples from the user (2026-12-02), masked: card digits and references changed -------------------------
+    // Senders weren't given; the OneCard header is a guess (it isn't a trusted bank header, so such SMS go to review).
+    GoldenCase("onecard credit card spend", SMS, "JM-ONECRD-S",
+        "Tasty choice! Rs. 245.00 spent at Cafe Bloom on your BOBCARD One Credit Card xxXX4821. Reward points added. To dispute, click: https://1crd.in/OneCrd/AAA",
+        Expect.Txn(rs(245), Direction.DEBIT, "Cafe Bloom", null, "4821")),
+    GoldenCase("icici credit card upi spend", SMS, "AX-ICICIB-S",
+        "ICICI Bank Credit Card XX7710 debited for INR 1,280.00 on 21-Oct-26 for UPI-631200000001-THE GARDEN. To dispute call 18001080/SMS BLOCK 7710 to 9215676766",
+        Expect.Txn(rs(1280), Direction.DEBIT, "THE GARDEN", "631200000001", "7710", "icici-card-upi")),
+    GoldenCase("sbi upi debit to cred club", SMS, "JD-SBIUPI-S",
+        "Dear UPI user A/C X5783 debited by 48210.35 on date 14Oct26 trf to CRED Club Refno 162800000002 If not u? call-1800111109 for other services-18001234-SBI",
+        Expect.Txn(rs(48210, 35), Direction.DEBIT, "CRED Club", "162800000002", "5783", "sbi-upi-debit")),
+    // The screenshot ends at "Available limit": the text is as far as it shows.
+    GoldenCase("federal credit card spend", SMS, "AD-FEDBNK-S",
+        "INR 640.00 spent on your credit card ending with 4880 at Amazon pay india priva on 23-10-2026. Available limit",
+        Expect.Txn(rs(640), Direction.DEBIT, "Amazon pay india priva", null, "4880")),
 )

@@ -11,7 +11,7 @@
   would have lost the file pickers' results).
 - No simulation: neither feature touches parsing, de-dup, the engine or the database contents.
 
-**Status:** reported only. **Nothing fixed.**
+**Status:** reported only. **Nothing fixed.** *(Header from the report day. The status table below records what was fixed later.)*
 
 ## Findings
 

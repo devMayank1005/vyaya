@@ -47,15 +47,26 @@ object Extractors {
     }
 
     private val UPI_REF = Regex(
-        // "Txn ID" is Airtel Payments Bank's name for the UPI reference (the user's real samples).
-        """(?:\bUPI\s*Ref(?:\s*No)?|\bRef\s*No|\bRefno|\bRRN|\bTxn\s*ID|\bUPI|\bRef)\s*[:.#-]?\s*(\d{12})(?!\d)""", I,
+        """(?:\bUPI\s*Ref(?:\s*No)?|\bRef\s*No|\bRefno|\bRRN|\bUPI|\bRef)\s*[:.#-]?\s*(\d{12})(?!\d)""", I,
     )
 
-    /** The 12-digit UPI reference / RRN. */
-    fun upiRef(text: String): String? = UPI_REF.find(text)?.let { it.groupValues[1] }
+    /**
+     * "Txn ID" is Airtel Payments Bank's name for the UPI reference (the user's real samples). From other senders it may
+     * be a merchant's order number, so it's read only from Airtel's header (FLAW-003, real-samples report).
+     */
+    private val TXN_ID = Regex("""\bTxn\s*ID\s*[:.#-]?\s*(\d{12})(?!\d)""", I)
+    private const val AIRTEL_PAYMENTS_BANK = "AIRBNK"
+
+    /** The 12-digit UPI reference / RRN; [sender] is the SMS header, for wording only one bank uses. */
+    fun upiRef(text: String, sender: String? = null): String? {
+        val airtel = sender?.uppercase()?.split('-')?.contains(AIRTEL_PAYMENTS_BANK) == true
+        val found = listOfNotNull(UPI_REF.find(text), if (airtel) TXN_ID.find(text) else null).minByOrNull { it.range.first }
+        return found?.groupValues?.get(1)
+    }
 
     private val ACCOUNT_MASK =
-        Regex("""\b(?:a/c|acct|account|card(?:\s*no\.?)?)\s*(?:no\.?\s*)?[:.]?\s*[x*]+\s*(\d{3,6})(?!\d)""", I)
+        // "A/c XX1234", "Card no. XX9876", and "card ending with 4880" (Federal Bank, the user's sample 2026-12-02).
+        Regex("""\b(?:(?:a/c|acct|account|card(?:\s*no\.?)?)\s*(?:no\.?\s*)?[:.]?\s*[x*]+\s*|card\s+ending\s+(?:with\s+|in\s+)?)(\d{3,6})(?!\d)""", I)
 
     /** The visible digits of a masked account or card number (`XX1234` → `1234`). */
     fun accountMask(text: String): String? = ACCOUNT_MASK.find(text)?.let { it.groupValues[1] }
