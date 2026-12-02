@@ -52,14 +52,17 @@ fun DetectedScreen(
                 DetectedKind.BILL -> BillCard(item, onYesBill, onNoBill)
                 DetectedKind.REPAY -> RepayCard(item, onYesRepay, onNoRepay)
                 DetectedKind.CARD_BILL -> CardBillCard(item, cards, onCardBillPaid, onCardBillSpending, onUndo)
-                else -> DetectedCard(item, onUndo, onAdd, onDismiss)
+                // Card-bill FLAW-002: an added bill says its card and can still be corrected.
+                else -> if (item.kind != DetectedKind.REVIEW && app.vyaya.core.dedup.CardBill.isCardBill(item.entry)) {
+                    CardBillCard(item, cards, onCardBillPaid, onCardBillSpending, onUndo)
+                } else DetectedCard(item, cards, onUndo, onAdd, onDismiss)
             }
         }
     }
 }
 
 @Composable
-private fun DetectedCard(item: DetectedItem, onUndo: (String) -> Unit, onAdd: (String) -> Unit, onDismiss: (String) -> Unit) {
+private fun DetectedCard(item: DetectedItem, cards: List<app.vyaya.core.model.Account>, onUndo: (String) -> Unit, onAdd: (String) -> Unit, onDismiss: (String) -> Unit) {
     val e = item.entry
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -72,8 +75,13 @@ private fun DetectedCard(item: DetectedItem, onUndo: (String) -> Unit, onAdd: (S
                 if (item.kind == DetectedKind.ADDED) TextButton({ onUndo(item.id) }) { Text("Undo") }
             }
             if (item.kind == DetectedKind.TRANSFER) Text("Between your own accounts", style = MaterialTheme.typography.bodySmall)
-            if (item.kind == DetectedKind.ADDED && e.type == EntryType.TRANSFER) {
-                Text("Card bill: moved to the card, not spending", style = MaterialTheme.typography.bodySmall)
+            if (e.type == EntryType.TRANSFER && e.linkedEntryId != null) {
+                Text("A card bill's money back: not income", style = MaterialTheme.typography.bodySmall)
+            }
+            // Card-bill DATA-001: the card's own SMS that a payment reached it.
+            if (app.vyaya.core.dedup.CardBill.isCardPayment(e)) {
+                val card = e.toAccountId?.let { id -> cards.firstOrNull { it.id == id }?.name } ?: "a card"
+                Text("Paid into $card: not income", style = MaterialTheme.typography.bodySmall)
             }
             if (item.kind == DetectedKind.REVIEW) {
                 Text(reasonText(item.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -124,13 +132,18 @@ private fun CardBillCard(
                     Text(e.payee ?: "No payee", style = MaterialTheme.typography.bodyMedium)
                     Text(whenText(e), style = MaterialTheme.typography.bodySmall)
                 }
-                TextButton({ onUndo(item.id) }) { Text("Undo") }
+                if (item.kind != DetectedKind.TRANSFER) TextButton({ onUndo(item.id) }) { Text("Undo") }
             }
-            Text("Credit card bill: which card did it pay?", style = MaterialTheme.typography.titleMedium)
-            Text("It's money moved to the card, not spending: the card's own payments are already counted.",
-                style = MaterialTheme.typography.bodySmall)
+            val paidTo = e.toAccountId?.let { id -> cards.firstOrNull { it.id == id } }
+            if (item.kind == DetectedKind.CARD_BILL || paidTo == null) {
+                Text("Credit card bill: which card did it pay?", style = MaterialTheme.typography.titleMedium)
+                Text("It's money moved to the card, not spending: the card's own payments are already counted.",
+                    style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("Credit card bill paid to ${paidTo.name}: not spending", style = MaterialTheme.typography.bodyMedium)
+            }
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                cards.forEach { c -> OutlinedButton({ onPaid(item.id, c.id) }) { Text(c.name) } }
+                cards.filter { it.id != paidTo?.id }.forEach { c -> OutlinedButton({ onPaid(item.id, c.id) }) { Text(c.name) } }
                 OutlinedButton({ onPaid(item.id, null) }) { Text("A card not in Vyaya") }
                 TextButton({ onSpending(item.id) }) { Text("It was spending") }
             }

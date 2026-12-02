@@ -80,21 +80,26 @@ object Capture {
      */
     fun processAll(
         raw: RawMessage, existing: List<Entry>, now: Instant, accounts: List<Account> = emptyList(), merchants: MerchantMemory = MerchantMemory.NONE,
+        cardBills: List<Entry> = emptyList(),
     ): List<Outcome> {
         var entries = existing
         return MessageSplitter.split(raw).map { part ->
-            process(part, entries, now, accounts, merchants).also { if (it is Outcome.Added) entries = entries + it.entry }
+            process(part, entries, now, accounts, merchants, cardBills).also { if (it is Outcome.Added) entries = entries + it.entry }
         }
     }
 
     fun process(
         raw: RawMessage, existing: List<Entry>, now: Instant, accounts: List<Account> = emptyList(), merchants: MerchantMemory = MerchantMemory.NONE,
-    ): Outcome = process(raw, MessageParser.parse(raw), existing, now, accounts, merchants)
+        cardBills: List<Entry> = emptyList(),
+    ): Outcome = process(raw, MessageParser.parse(raw), existing, now, accounts, merchants, cardBills)
 
-    /** As [process], for a message already parsed (the database store parses once, to look up by reference). */
+    /**
+     * As [process], for a message already parsed (the database store parses once, to look up by reference). [cardBills]:
+     * earlier card bills whose card the user gave, from any time (the store looks them up), so a later bill's card is known.
+     */
     fun process(
         raw: RawMessage, parsed: ParseResult, existing: List<Entry>, now: Instant, accounts: List<Account> = emptyList(),
-        merchants: MerchantMemory = MerchantMemory.NONE,
+        merchants: MerchantMemory = MerchantMemory.NONE, cardBills: List<Entry> = emptyList(),
     ): Outcome {
         val verdict = Filters.judge(raw, parsed)
         val txn = when (verdict) {
@@ -104,9 +109,14 @@ object Capture {
         }
         val entry = toEntry(txn, raw.source, now)?.copy(accountId = accountFor(txn.accountMask, accounts))
             ?.let { it.copy(categoryId = merchants.categoryFor(it)) }
-            ?.let { CardBill.asTransfer(it, accounts) }
+            ?.let { CardBill.asTransfer(it, accounts, cardBills) }
+            ?.let { CardBill.asCardPayment(it, raw.text, accounts) }
             ?: return Outcome.Ignored(IgnoreReason.NOT_A_TRANSACTION)
         if (verdict is Verdict.Accept) {
+            // Card bills (card-bill report DATA-001, DATA-002): the bank's SMS and the card's SMS are one payment, in either
+            // order; a failed bill's money back is a transfer back.
+            CardBill.sameBill(entry, existing, accounts, now)?.let { (id, update) -> return Outcome.Duplicate(id, update) }
+            CardBill.moneyBack(entry, existing)?.let { return Outcome.Added(it) }
             otherSideOf(entry, existing)?.let { return Outcome.Transfer(it.copy(type = EntryType.TRANSFER, updatedAt = now)) }
             duplicateOf(entry, existing)?.let { id -> return Outcome.Duplicate(id, filledFrom(entry, existing.first { it.id == id }, now, merchants)) }
         }
@@ -174,9 +184,10 @@ object Capture {
      */
     private fun duplicateOf(c: Entry, existing: List<Entry>): EntityId? = existing.firstOrNull { e ->
         // DATA-001: a transfer stands for both of its sides; re-reading either side's message is the same money. A card
-        // bill (now a transfer) saved as an expense before card bills were known is the same payment too.
-        e.source in CAPTURED && (e.type == EntryType.TRANSFER || c.type == EntryType.TRANSFER) && c.upiRef != null &&
-            e.upiRef == c.upiRef && e.amount == c.amount
+        // bill (now a transfer) saved as an expense before card bills were known is the same payment too; an income
+        // never is (card-bill report DATA-001: an undone income must not swallow the bill).
+        e.source in CAPTURED && (e.type == EntryType.TRANSFER || (c.type == EntryType.TRANSFER && e.type == EntryType.EXPENSE)) &&
+            c.upiRef != null && e.upiRef == c.upiRef && e.amount == c.amount
     }?.id ?: existing.filter { e ->
         e.source in CAPTURED && e.type == c.type && e.amount == c.amount && when {
             e.upiRef != null && c.upiRef != null -> e.upiRef == c.upiRef // the bank's reference decides

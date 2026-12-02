@@ -86,9 +86,37 @@ class DetectedScreenTest {
     }
 
     @Test
-    fun an_added_card_bill_says_it_isnt_spending() {
-        compose.setContent { DetectedScreen(listOf(item("t", DetectedKind.ADDED, 4_821_035, "CRED Club", EntryType.TRANSFER)), {}, {}, {}) }
-        compose.onNodeWithText("Card bill: moved to the card, not spending").assertIsDisplayed()
+    fun an_added_card_bill_names_its_card_and_can_be_changed_or_called_spending() {
+        // Card-bill FLAW-002: a bill whose card was remembered says which card, and can still be corrected.
+        val paid = mutableListOf<Pair<String, EntityId?>>(); val spending = mutableListOf<String>()
+        val icici = app.vyaya.core.model.Account(EntityId.random(), "ICICI card", app.vyaya.core.model.AccountKind.CARD, "7710", t, false)
+        val federal = app.vyaya.core.model.Account(EntityId.random(), "Federal card", app.vyaya.core.model.AccountKind.CARD, "4880", t, false)
+        val bill = item("t", DetectedKind.ADDED, 4_821_035, "CRED Club", EntryType.TRANSFER).let { it.copy(entry = it.entry.copy(toAccountId = icici.id)) }
+        compose.setContent {
+            DetectedScreen(listOf(bill), {}, {}, {}, cards = listOf(federal, icici),
+                onCardBillPaid = { id, card -> paid += id to card }, onCardBillSpending = { spending += it })
+        }
+        compose.onNodeWithText("Credit card bill paid to ICICI card: not spending").assertIsDisplayed()
+        compose.onNodeWithText("Federal card").performClick()
+        compose.onNodeWithText("It was spending").performClick()
+        assertEquals(listOf("t" to federal.id), paid)
+        assertEquals(listOf("t"), spending)
+    }
+
+    @Test
+    fun the_cards_own_payment_sms_says_it_isnt_income() {
+        val icici = app.vyaya.core.model.Account(EntityId.random(), "ICICI card", app.vyaya.core.model.AccountKind.CARD, "7710", t, false)
+        val pay = item("p", DetectedKind.ADDED, 4_821_035, app.vyaya.core.dedup.CardBill.CARD_PAYMENT, EntryType.TRANSFER)
+            .let { it.copy(entry = it.entry.copy(toAccountId = icici.id)) }
+        compose.setContent { DetectedScreen(listOf(pay), {}, {}, {}, cards = listOf(icici)) }
+        compose.onNodeWithText("Paid into ICICI card: not income").assertIsDisplayed()
+    }
+
+    @Test
+    fun a_bills_money_back_says_it_isnt_income() {
+        val back = item("b", DetectedKind.ADDED, 4_821_035, "CRED Club", EntryType.TRANSFER).let { it.copy(entry = it.entry.copy(linkedEntryId = EntityId.random())) }
+        compose.setContent { DetectedScreen(listOf(back), {}, {}, {}) }
+        compose.onNodeWithText("A card bill's money back: not income").assertIsDisplayed()
     }
 
     @Test

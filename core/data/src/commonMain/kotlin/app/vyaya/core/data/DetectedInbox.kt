@@ -58,7 +58,11 @@ class DetectedInbox(private val db: VyayaDatabase) {
             // DATA-005: the first side's item now shows the transfer.
             is Outcome.Transfer -> return db.detected().updateEntry(outcome.entry.id.value, DetectedKind.TRANSFER.name, RecordLines.entry(outcome.entry))
             // Merchant memory report #1: the item shows what a later message for the same payment filled in.
-            is Outcome.Duplicate -> return outcome.update?.let { db.detected().updateLine(it.id.value, RecordLines.entry(it)) } ?: Unit
+            is Outcome.Duplicate -> return outcome.update?.let { u ->
+                db.detected().updateLine(u.id.value, RecordLines.entry(u))
+                // Card-bill DATA-001: the card's own SMS gave the bill's card: the question is answered.
+                if (u.type == app.vyaya.core.model.EntryType.TRANSFER && u.toAccountId != null) db.detected().settleFor(u.id.value, DetectedKind.CARD_BILL.name)
+            } ?: Unit
             else -> return
         }
         db.detected().add(DetectedRow(idOf(message), kind.name, "OPEN", RecordLines.entry(entry), reason, duplicate,
@@ -190,7 +194,11 @@ class DetectedInbox(private val db: VyayaDatabase) {
      * "It paid this card" ([card]), or "a card not in Vyaya" (null): the transfer keeps its type and gets the card. An
      * account that isn't a current card changes nothing; a bill undone meanwhile stays undone. One transaction.
      */
-    suspend fun cardBillPaid(id: String, card: EntityId?, now: Instant) = answerCardBill(id) { bill ->
+    suspend fun cardBillPaid(id: String, card: EntityId?, now: Instant) = answerCardBill(id) { found ->
+        // A bill saved as spending before card bills were known (FLAW-001) becomes the transfer.
+        val bill = if (found.type == app.vyaya.core.model.EntryType.EXPENSE) {
+            found.copy(type = app.vyaya.core.model.EntryType.TRANSFER, categoryId = null, splits = emptyList(), updatedAt = now)
+        } else found
         if (card == null) return@answerCardBill bill
         // Read in this transaction (not through a second connection), as capture reads accounts.
         val isCard = SnapshotStore(db).captureRecordsInTransaction().accounts
@@ -206,12 +214,34 @@ class DetectedInbox(private val db: VyayaDatabase) {
     /** [change] gives the bill as answered, or null to leave the question open. */
     private suspend fun answerCardBill(id: String, change: suspend (Entry) -> Entry?) = db.useWriterConnection { transactor ->
         transactor.immediateTransaction {
-            val item = open(id, DetectedKind.CARD_BILL) ?: return@immediateTransaction
+            // Card-bill FLAW-002: an added bill (its card remembered or given by the card's SMS) can be answered too.
+            val item = (open(id, DetectedKind.CARD_BILL) ?: open(id, DetectedKind.ADDED) ?: open(id, DetectedKind.TRANSFER))
+                ?.takeIf { it.kind == DetectedKind.CARD_BILL || app.vyaya.core.dedup.CardBill.isCardBill(it.entry) }
+                ?: return@immediateTransaction
             val bill = entries.byId(item.entry.id)
             if (bill == null || bill.deleted) return@immediateTransaction db.detected().setStatus(id, "SETTLED")
             val answered = change(bill) ?: return@immediateTransaction
             if (answered != bill) entries.save(listOf(answered))
             db.detected().setStatus(id, "CONFIRMED")
+            // Answered from an added item: recorded as asked, so app open's past-bill question (FLAW-001) never asks again.
+            if (item.kind != DetectedKind.CARD_BILL && db.detected().countFor(bill.id.value, DetectedKind.CARD_BILL.name) == 0) {
+                db.detected().add(DetectedRow("cardbill:${bill.id.value}", DetectedKind.CARD_BILL.name, "CONFIRMED", RecordLines.entry(answered), null, null,
+                    answered.occurredAt.instant.toEpochMilliseconds(), bill.id.value))
+            }
+        }
+    }
+
+    /**
+     * Card-bill FLAW-001, called by app open in its transaction: a captured card bill of the last months saved as spending
+     * (before card bills were known) is asked about once: never again after any answer, or if it was asked before.
+     */
+    internal suspend fun askPastCardBills(now: Instant) {
+        val captured = setOf(app.vyaya.core.model.EntrySource.SMS, app.vyaya.core.model.EntrySource.NOTIFICATION,
+            app.vyaya.core.model.EntrySource.SCREENSHOT, app.vyaya.core.model.EntrySource.SHORTCUT)
+        entries.cardBillExpensesSince(now - PAST_CARD_BILLS).filter { it.source in captured && it.splits.isEmpty() }.forEach { e ->
+            if (db.detected().countFor(e.id.value, DetectedKind.CARD_BILL.name) > 0) return@forEach
+            db.detected().add(DetectedRow("cardbill:${e.id.value}", DetectedKind.CARD_BILL.name, "OPEN", RecordLines.entry(e), null, null,
+                e.occurredAt.instant.toEpochMilliseconds(), e.id.value))
         }
     }
 
@@ -229,6 +259,9 @@ class DetectedInbox(private val db: VyayaDatabase) {
     companion object {
         private fun isOpenCardBill(e: Entry) = e.type == app.vyaya.core.model.EntryType.TRANSFER && e.toAccountId == null &&
             e.payee?.let(app.vyaya.core.dedup.CardBill::isCardBillPayee) == true
+
+        /** How far back bills saved as spending are asked about: about six months. */
+        private val PAST_CARD_BILLS = 183.days
 
         /** As far as capture looks around a message (CaptureStore). */
         private val LOOK_AROUND = 6.days

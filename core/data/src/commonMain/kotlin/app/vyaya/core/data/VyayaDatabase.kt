@@ -88,6 +88,17 @@ interface EntryDao {
     suspend fun earliestWithCategoryMs(categoryId: String): Long?
 
     /** Entries a recurring rule made (catch-up and clock repair look at these only). */
+    /**
+     * Card bills (card-bill report DATA-003): transfers from a payee that collects card bills, dated from [fromMs], with
+     * their card or without. A superset by payee key; the caller checks the payee exactly.
+     */
+    @Query("SELECT * FROM entries WHERE deleted = 0 AND type = 'TRANSFER' AND occurredAtMs >= :fromMs AND (payeeKey IN ('cred', 'credclub') OR payeeKey LIKE '%creditcard%' OR payeeKey LIKE '%ccbill%' OR payeeKey LIKE '%cardbill%')")
+    suspend fun cardBillsSince(fromMs: Long): List<EntryRow>
+
+    /** Card-bill FLAW-001: expenses to such a payee from [fromMs] (bills saved as spending before card bills were known). */
+    @Query("SELECT * FROM entries WHERE deleted = 0 AND type = 'EXPENSE' AND occurredAtMs >= :fromMs AND (payeeKey IN ('cred', 'credclub') OR payeeKey LIKE '%creditcard%' OR payeeKey LIKE '%ccbill%' OR payeeKey LIKE '%cardbill%')")
+    suspend fun cardBillExpensesSince(fromMs: Long): List<EntryRow>
+
     @Query("SELECT * FROM entries WHERE ruleId IS NOT NULL")
     suspend fun generated(): List<EntryRow>
 
@@ -177,6 +188,14 @@ interface DetectedDao {
     /** The item about [entryId] now shows [line] as [kind] (an added payment that became a transfer). */
     @Query("UPDATE detected SET kind = :kind, entryLine = :line WHERE entryId = :entryId")
     suspend fun updateEntry(entryId: String, kind: String, line: String)
+
+    /** How many items of [kind] there are about [entryId], in any status. */
+    @Query("SELECT COUNT(*) FROM detected WHERE entryId = :entryId AND kind = :kind")
+    suspend fun countFor(entryId: String, kind: String): Int
+
+    /** Open items of [kind] about [entryId] close as answered (a card bill whose card a later SMS gave). */
+    @Query("UPDATE detected SET status = 'SETTLED' WHERE entryId = :entryId AND kind = :kind AND status = 'OPEN'")
+    suspend fun settleFor(entryId: String, kind: String)
 
     /** The item's entry as it is now, its kind unchanged (a later message filled in the payee or account). */
     @Query("UPDATE detected SET entryLine = :line WHERE entryId = :entryId")

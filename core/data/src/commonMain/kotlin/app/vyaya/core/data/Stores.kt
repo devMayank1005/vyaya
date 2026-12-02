@@ -42,6 +42,14 @@ class EntryStore(private val db: VyayaDatabase) {
     fun watchRange(from: Instant, to: Instant): Flow<List<Entry>> =
         db.entries().watchRange(from.toEpochMilliseconds(), to.toEpochMilliseconds()).map { rows -> rows.mapNotNull(::entryOf) }
 
+    /** Card bills dated from [from] (card-bill report DATA-003). */
+    internal suspend fun cardBillsSince(from: Instant): List<Entry> =
+        db.entries().cardBillsSince(from.toEpochMilliseconds()).mapNotNull(::entryOf).filter(app.vyaya.core.dedup.CardBill::isCardBill)
+
+    /** Card bills saved as spending, dated from [from] (card-bill report FLAW-001). */
+    internal suspend fun cardBillExpensesSince(from: Instant): List<Entry> = db.entries().cardBillExpensesSince(from.toEpochMilliseconds())
+        .mapNotNull(::entryOf).filter { e -> e.payee?.let(app.vyaya.core.dedup.CardBill::isCardBillPayee) == true }
+
     internal suspend fun generated(): List<Entry> = db.entries().generated().mapNotNull(::entryOf)
 
     internal suspend fun changedAfter(t: Instant): List<Entry> = db.entries().changedAfter(t.toEpochMilliseconds()).mapNotNull(::entryOf)
@@ -123,7 +131,10 @@ class CaptureStore(
                     val parsed = MessageParser.parse(part)
                     val refs = listOfNotNull((parsed as? ParseResult.Transaction)?.txn?.upiRef)
                     val time = part.receivedAt.instant
-                    val outcome = Capture.process(part, parsed, entries.nearOrWithRef(time - window, time + window, refs), now, accounts, merchants)
+                    // Card-bill DATA-003: a bill's card is the one the user gave for this payee's earlier bills, from any month.
+                    val payee = (parsed as? ParseResult.Transaction)?.txn?.counterparty
+                    val cardBills = if (payee != null && app.vyaya.core.dedup.CardBill.isCardBillPayee(payee)) entries.cardBillsSince(time - app.vyaya.core.dedup.CardBill.REMEMBER_FROM) else emptyList()
+                    val outcome = Capture.process(part, parsed, entries.nearOrWithRef(time - window, time + window, refs), now, accounts, merchants, cardBills)
                     when (outcome) {
                         is Outcome.Added -> entries.save(listOf(outcome.entry))
                         is Outcome.Transfer -> entries.save(listOf(outcome.entry))
